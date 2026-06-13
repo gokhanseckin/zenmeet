@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { publishClassroom } from '@/app/actions/classroom'
 import { canPublish, type PublishCheckInput } from '@/lib/publish'
 
 type ChecklistClassroom = PublishCheckInput['classroom'] & {
@@ -22,14 +24,24 @@ export function ClassroomSetupChecklist({
 }) {
   const check = canPublish({ teacher, classroom, scheduleCount })
   const missing = new Set(check.missing)
-  const scheduleHref = `/dashboard/schedule?c=${classroom.id}`
+  const classroomParam = encodeURIComponent(classroom.id)
+  const dashboardHref = `/dashboard?c=${classroomParam}`
+  const scheduleHref = `/dashboard/schedule?c=${classroomParam}`
   const items: ChecklistItem[] = [
-    { key: 'title', label: 'Add classroom title', href: '/dashboard' },
-    { key: 'price', label: 'Set monthly price', href: '/dashboard' },
-    { key: 'stripe', label: 'Connect Stripe', href: '/dashboard' },
-    { key: 'meeting_provider', label: 'Connect meeting provider', href: '/dashboard' },
+    { key: 'title', label: 'Add classroom title', href: dashboardHref },
+    { key: 'price', label: 'Set monthly price', href: dashboardHref },
+    { key: 'stripe', label: 'Connect Stripe', href: dashboardHref },
+    { key: 'meeting_provider', label: 'Connect meeting provider', href: dashboardHref },
     { key: 'schedule', label: 'Add schedule', href: scheduleHref },
   ]
+
+  async function publish() {
+    'use server'
+
+    const result = await publishClassroom(classroom.id)
+    if ('error' in result && result.error) redirect(`${dashboardHref}&error=publish`)
+    redirect(dashboardHref)
+  }
 
   return (
     <div className="rounded border p-4">
@@ -59,6 +71,11 @@ export function ClassroomSetupChecklist({
           )
         })}
       </ul>
+      {check.ok && (
+        <form action={publish} className="mt-4">
+          <button className="rounded bg-orange-800 px-4 py-2 font-semibold text-white">Publish now</button>
+        </form>
+      )}
     </div>
   )
 }

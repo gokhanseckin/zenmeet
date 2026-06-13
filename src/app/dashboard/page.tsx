@@ -34,7 +34,7 @@ export default async function DashboardPage({
     joinedClassroomsOutsideOwn: account.joinedClassroomsOutsideOwn,
   })
   const currentOwnedClassroom = account.ownedClassrooms.find((classroom) => classroom.id === c) ?? account.ownedClassrooms[0] ?? null
-  const showCreateForm = create === 'classroom' || account.ownedClassrooms.length === 0
+  const showCreateForm = create === 'classroom'
   let scheduleCount = 0
 
   if (currentOwnedClassroom) {
@@ -51,6 +51,12 @@ export default async function DashboardPage({
         <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Signed in as {account.profileName}</p>
         <h1 className="mt-1 text-2xl font-bold">Dashboard</h1>
       </div>
+
+      {error === 'publish' && (
+        <div className="rounded bg-red-50 p-3 text-sm text-red-800">
+          Couldn&apos;t publish that classroom. Check the setup steps and try again.
+        </div>
+      )}
 
       {(ctas.showCreateClassroom || ctas.showJoinClass) && (
         <div className="grid gap-3 sm:grid-cols-2">
