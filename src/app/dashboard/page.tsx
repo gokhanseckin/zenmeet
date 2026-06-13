@@ -20,9 +20,10 @@ function formatPrice(amount: number | null, currency: string) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ create?: string | string[]; error?: string | string[] }>
+  searchParams: Promise<{ c?: string; create?: string | string[]; error?: string | string[] }>
 }) {
   const params = await searchParams
+  const c = firstParam(params.c)
   const create = firstParam(params.create)
   const error = firstParam(params.error)
   const user = await requireUser('/dashboard')
@@ -32,15 +33,15 @@ export default async function DashboardPage({
     ownedClassrooms: account.ownedClassrooms,
     joinedClassroomsOutsideOwn: account.joinedClassroomsOutsideOwn,
   })
-  const firstOwned = account.ownedClassrooms[0]
+  const currentOwnedClassroom = account.ownedClassrooms.find((classroom) => classroom.id === c) ?? account.ownedClassrooms[0] ?? null
   const showCreateForm = create === 'classroom' || account.ownedClassrooms.length === 0
   let scheduleCount = 0
 
-  if (firstOwned) {
+  if (currentOwnedClassroom) {
     const { count } = await supabaseAdmin()
       .from('class_schedules')
       .select('*', { count: 'exact', head: true })
-      .eq('classroom_id', firstOwned.id)
+      .eq('classroom_id', currentOwnedClassroom.id)
     scheduleCount = count ?? 0
   }
 
@@ -100,15 +101,15 @@ export default async function DashboardPage({
               </div>
             ))}
           </div>
-          {firstOwned && (
+          {currentOwnedClassroom && (
             <ClassroomSetupChecklist
               teacher={teacher}
               classroom={{
-                id: firstOwned.id,
-                title: firstOwned.title,
-                slug: firstOwned.slug,
-                provider: firstOwned.provider,
-                price_amount: firstOwned.priceAmount,
+                id: currentOwnedClassroom.id,
+                title: currentOwnedClassroom.title,
+                slug: currentOwnedClassroom.slug,
+                provider: currentOwnedClassroom.provider,
+                price_amount: currentOwnedClassroom.priceAmount,
               }}
               scheduleCount={scheduleCount}
             />
