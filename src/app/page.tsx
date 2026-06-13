@@ -7,9 +7,13 @@ export default function Landing() {
       <h1 className="mt-6 text-5xl font-bold leading-tight">Your live classes,<br />on your own terms.</h1>
       <p className="mt-4 text-neutral-600">Run paid live classes with your own Zoom or Google Meet and your own Stripe.
         Students subscribe; the class link unlocks 5 minutes before you go live.</p>
-      <div className="mt-8 space-x-4">
-        <Link href="/onboarding" className="rounded bg-orange-800 px-8 py-3 text-white font-semibold">Start teaching</Link>
-        <Link href="/auth/sign-in?next=/dashboard" className="underline">Sign in</Link>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link href="/auth/sign-in?next=/dashboard?create=classroom" className="rounded bg-orange-800 px-8 py-3 text-white font-semibold">
+          Start teaching
+        </Link>
+        <Link href="/auth/sign-in?next=/classes" className="rounded border border-orange-800 px-8 py-3 font-semibold text-orange-900">
+          Join a class
+        </Link>
       </div>
     </main>
   )
