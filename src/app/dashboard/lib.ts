@@ -9,7 +9,7 @@ export async function loadDashboard(selectedId?: string) {
   const db = supabaseAdmin()
   const { data: classrooms } = await db.from('classrooms').select('*')
     .eq('teacher_id', user.id).order('created_at')
-  if (!classrooms?.length) redirect('/onboarding')
+  if (!classrooms?.length) redirect('/dashboard')
   const classroom = classrooms.find(c => c.id === selectedId) ?? classrooms[0]
   return { user, teacher, classrooms, classroom, db }
 }

@@ -1,56 +1,144 @@
-import { redirect } from 'next/navigation'
-import { loadDashboard } from './lib'
-import { publishClassroom } from '@/app/actions/classroom'
-import { canPublish } from '@/lib/publish'
-import { ClassroomSwitcher } from './switcher'
+import Link from 'next/link'
+import { requireUser, ensureTeacher } from '@/lib/auth'
+import { loadAccountState } from '@/lib/account'
+import { dashboardCtas } from '@/lib/account-state'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+import { CreateClassroomForm } from './create-classroom-form'
+import { ClassroomSetupChecklist } from './setup-checklist'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ClassroomTab({ searchParams }: { searchParams: Promise<{ c?: string; error?: string }> }) {
-  const { c, error } = await searchParams
-  const { teacher, classroom, classrooms, db } = await loadDashboard(c)
-  const { count: scheduleCount } = await db.from('class_schedules').select('*', { count: 'exact', head: true }).eq('classroom_id', classroom.id)
-  const check = canPublish({ teacher, classroom, scheduleCount: scheduleCount ?? 0 })
-  const needsReconnect = classroom.provider === 'zoom' ? teacher.zoom_needs_reconnect : teacher.google_needs_reconnect
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
 
-  async function publish() {
-    'use server'
-    const r = await publishClassroom(classroom.id)
-    if ('error' in r && r.error) redirect(`/dashboard?${c ? `c=${c}&` : ''}error=publish`)
+function formatPrice(amount: number | null, currency: string) {
+  if (!amount) return 'No price set'
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount / 100)
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string | string[]; error?: string | string[] }>
+}) {
+  const params = await searchParams
+  const create = firstParam(params.create)
+  const error = firstParam(params.error)
+  const user = await requireUser('/dashboard')
+  const teacher = await ensureTeacher(user.id)
+  const account = await loadAccountState(user)
+  const ctas = dashboardCtas({
+    ownedClassrooms: account.ownedClassrooms,
+    joinedClassroomsOutsideOwn: account.joinedClassroomsOutsideOwn,
+  })
+  const firstOwned = account.ownedClassrooms[0]
+  const showCreateForm = create === 'classroom' || account.ownedClassrooms.length === 0
+  let scheduleCount = 0
+
+  if (firstOwned) {
+    const { count } = await supabaseAdmin()
+      .from('class_schedules')
+      .select('*', { count: 'exact', head: true })
+      .eq('classroom_id', firstOwned.id)
+    scheduleCount = count ?? 0
   }
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Classroom</h1>
-      {error === 'publish' && (
-        <div className="rounded bg-red-50 p-3 text-sm text-red-800">
-          Couldn&apos;t publish &mdash; please complete the steps above and try again.
-        </div>
-      )}
-      <ClassroomSwitcher classrooms={classrooms} currentId={classroom.id} basePath="/dashboard" />
-      {needsReconnect && (
-        <div className="rounded bg-red-50 p-4 text-red-900">
-          We can&apos;t create class links &mdash; please{' '}
-          <a className="underline font-semibold" href={`/api/oauth/${classroom.provider === 'zoom' ? 'zoom' : 'google'}/start`}>
-            reconnect {classroom.provider === 'zoom' ? 'Zoom' : 'Google'}</a>.
-        </div>
-      )}
-      {classroom.status === 'draft' && (
-        <div className="rounded bg-orange-50 p-4 text-orange-900">
-          <p className="font-semibold">Not published yet.</p>
-          {check.ok
-            ? <form action={publish}><button className="mt-2 rounded bg-orange-800 px-4 py-2 text-white">Publish now</button></form>
-            : <ul className="mt-1 list-disc pl-5 text-sm">{check.missing.map(m => <li key={m}>{
-                ({ title: 'Add a title', price: 'Set a price', stripe: 'Connect Stripe',
-                   meeting_provider: 'Connect your meeting provider', schedule: 'Add a class schedule' } as Record<string, string>)[m]
-              }</li>)}</ul>}
-        </div>
-      )}
-      <div className="rounded border p-4">
-        <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Share link</p>
-        <a className="text-lg underline" href={`/${classroom.slug}`}>zenmeet.me/{classroom.slug}</a>
-        <p className="mt-2 text-sm text-neutral-600">{classroom.title} &middot; {classroom.status}</p>
+      <div>
+        <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Signed in as {account.profileName}</p>
+        <h1 className="mt-1 text-2xl font-bold">Dashboard</h1>
       </div>
+
+      {(ctas.showCreateClassroom || ctas.showJoinClass) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ctas.showCreateClassroom && (
+            <Link href="/dashboard?create=classroom" className="rounded border p-4 hover:border-orange-800">
+              <p className="font-semibold">Create classroom</p>
+              <p className="mt-1 text-sm text-neutral-600">Teach live classes with your own meeting provider and Stripe.</p>
+            </Link>
+          )}
+          {ctas.showJoinClass && (
+            <Link href="/classes" className="rounded border p-4 hover:border-orange-800">
+              <p className="font-semibold">Join a class</p>
+              <p className="mt-1 text-sm text-neutral-600">Find a class you already belong to or discover a new one.</p>
+            </Link>
+          )}
+        </div>
+      )}
+
+      {showCreateForm && <CreateClassroomForm error={error} />}
+
+      {account.ownedClassrooms.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">Teaching</h2>
+            <Link className="text-sm text-orange-800 underline" href="/dashboard?create=classroom">Create another classroom</Link>
+          </div>
+          <div className="grid gap-3">
+            {account.ownedClassrooms.map((classroom) => (
+              <div key={classroom.id} className="rounded border p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">{classroom.title}</h3>
+                    <a className="text-sm text-orange-800 underline" href={`/${classroom.slug}`}>
+                      zenmeet.me/{classroom.slug}
+                    </a>
+                  </div>
+                  <span className={`rounded px-2 py-1 text-xs font-semibold ${classroom.status === 'published' ? 'bg-green-50 text-green-700' : 'bg-orange-50 text-orange-800'}`}>
+                    {classroom.status}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-neutral-600">
+                  {formatPrice(classroom.priceAmount, classroom.currency)} &middot; {classroom.activeMemberCount} active member{classroom.activeMemberCount === 1 ? '' : 's'}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3 text-sm">
+                  <Link className="text-orange-800 underline" href={`/dashboard?c=${classroom.id}`}>Manage</Link>
+                  <Link className="text-orange-800 underline" href={`/dashboard/schedule?c=${classroom.id}`}>Schedule</Link>
+                </div>
+              </div>
+            ))}
+          </div>
+          {firstOwned && (
+            <ClassroomSetupChecklist
+              teacher={teacher}
+              classroom={{
+                id: firstOwned.id,
+                title: firstOwned.title,
+                slug: firstOwned.slug,
+                provider: firstOwned.provider,
+                price_amount: firstOwned.priceAmount,
+              }}
+              scheduleCount={scheduleCount}
+            />
+          )}
+          {ctas.showJoinClass && (
+            <Link className="inline-block text-sm text-orange-800 underline" href="/classes">Join a class</Link>
+          )}
+        </section>
+      )}
+
+      {account.joinedClassroomsOutsideOwn.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">Learning</h2>
+          <ul className="divide-y rounded border">
+            {account.joinedClassroomsOutsideOwn.map((classroom) => (
+              <li key={classroom.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                <div>
+                  <Link className="font-semibold text-orange-800 underline" href={`/my/${classroom.slug}`}>
+                    {classroom.title}
+                  </Link>
+                  <p className="text-neutral-600">zenmeet.me/{classroom.slug}</p>
+                </div>
+                <span className="rounded bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-700">
+                  {classroom.membershipStatus}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
