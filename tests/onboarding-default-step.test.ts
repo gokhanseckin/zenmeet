@@ -2,16 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
 
-// The first step of the onboarding flow. Must stay in sync with ORDER in
-// src/app/onboarding/page.tsx (and STEPS in src/app/actions/teacher.ts).
+// Legacy DB default retained as a migration guard for old teacher rows.
+// Keep this aligned with STEPS in src/app/actions/teacher.ts.
 const FIRST_ONBOARDING_STEP = 'account'
 
 /**
- * Regression guard for the "display_name saved blank" bug: a brand-new teacher
- * row is created by ensureTeacher() with only { id }, so it inherits the DB
- * default for onboarding_step. If that default isn't the first step, the
- * AccountStep form (the only caller of saveTeacherAccount) is skipped and
- * display_name/timezone are never collected.
+ * Regression guard for legacy onboarding data: historical teacher rows were
+ * created by ensureTeacher() with only { id }, so they inherited the DB default
+ * for onboarding_step. If that default drifts from the account step, old data
+ * and migrations can skip the form that collected display_name/timezone.
  */
 describe('teachers.onboarding_step default', () => {
   it('equals the first onboarding step so new teachers see the account form', () => {
