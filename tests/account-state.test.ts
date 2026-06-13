@@ -97,4 +97,39 @@ describe('popular classroom sorting', () => {
     expect(result).toHaveLength(10)
     expect(result.map((item) => item.activeMemberCount)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2])
   })
+
+  it('filters out draft classrooms', () => {
+    const draft: ClassroomSummary = {
+      ...owned,
+      id: 'class-draft',
+      slug: 'draft',
+      title: 'Draft Class',
+      status: 'draft',
+      activeMemberCount: 99,
+    }
+
+    expect(sortPopularClassrooms([draft, owned])).toEqual([owned])
+  })
+
+  it('uses title ascending as the tie-breaker for equal active student counts', () => {
+    const beta: ClassroomSummary = {
+      ...owned,
+      id: 'class-beta',
+      slug: 'beta',
+      title: 'Beta Class',
+      activeMemberCount: 10,
+    }
+    const alpha: ClassroomSummary = {
+      ...owned,
+      id: 'class-alpha',
+      slug: 'alpha',
+      title: 'Alpha Class',
+      activeMemberCount: 10,
+    }
+
+    expect(sortPopularClassrooms([beta, alpha]).map((item) => item.title)).toEqual([
+      'Alpha Class',
+      'Beta Class',
+    ])
+  })
 })
