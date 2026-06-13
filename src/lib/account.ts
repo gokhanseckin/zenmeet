@@ -81,16 +81,18 @@ export async function loadAccountState(user: User) {
   const db = supabaseAdmin()
   const profile = await ensureProfile(user)
 
-  const { data: ownedRows } = await db.from('classrooms')
+  const { data: ownedRows, error: ownedError } = await db.from('classrooms')
     .select('id, slug, title, description, provider, status, price_amount, currency, trial_days, teacher_id, memberships(status)')
     .eq('teacher_id', user.id)
     .order('created_at')
+  if (ownedError) throw ownedError
 
   const ownedClassrooms = ((ownedRows ?? []) as ClassroomRow[]).map(mapClassroomRow)
 
-  const { data: joinedRows } = await db.from('memberships')
+  const { data: joinedRows, error: joinedError } = await db.from('memberships')
     .select('status, classrooms(id, slug, title, description, provider, status, price_amount, currency, trial_days, teacher_id, memberships(status))')
     .eq('student_id', user.id)
+  if (joinedError) throw joinedError
 
   const joinedClassrooms = ((joinedRows ?? []) as JoinedClassroomRow[])
     .map(mapJoinedClassroomRow)
@@ -107,9 +109,10 @@ export async function loadAccountState(user: User) {
 }
 
 export async function loadPopularClassrooms() {
-  const { data } = await supabaseAdmin().from('classrooms')
+  const { data, error } = await supabaseAdmin().from('classrooms')
     .select('id, slug, title, description, provider, status, price_amount, currency, trial_days, teacher_id, memberships(status)')
     .eq('status', 'published')
+  if (error) throw error
 
   return sortPopularClassrooms(((data ?? []) as ClassroomRow[]).map(mapClassroomRow))
 }

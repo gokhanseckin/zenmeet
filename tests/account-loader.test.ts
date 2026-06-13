@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
@@ -10,7 +10,32 @@ vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: mocks.supabaseAdmin,
 }))
 
-import { displayNameForUser, mapClassroomRow, mapJoinedClassroomRow } from '@/lib/account'
+import {
+  displayNameForUser,
+  loadAccountState,
+  loadPopularClassrooms,
+  mapClassroomRow,
+  mapJoinedClassroomRow,
+} from '@/lib/account'
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+const user = { id: 'user-1', email: 'ada@example.com' }
+
+function profileDb() {
+  return {
+    from: vi.fn(() => ({
+      upsert: vi.fn(() => ({ error: null })),
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn(() => ({ data: { id: user.id, display_name: 'Ada' }, error: null })),
+        })),
+      })),
+    })),
+  }
+}
 
 describe('displayNameForUser', () => {
   it('uses profile display name before email', () => {
@@ -67,5 +92,61 @@ describe('classroom mapping', () => {
       membershipStatus: 'trialing',
       activeMemberCount: 2,
     })
+  })
+})
+
+describe('account loaders', () => {
+  it('throws owned classroom query errors', async () => {
+    const error = new Error('owned classroom query failed')
+    const accountDb = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            order: vi.fn(() => ({ data: null, error })),
+          })),
+        })),
+      })),
+    }
+    mocks.supabaseAdmin.mockReturnValueOnce(accountDb).mockReturnValueOnce(profileDb())
+
+    await expect(loadAccountState(user as never)).rejects.toThrow(error)
+  })
+
+  it('throws joined classroom query errors', async () => {
+    const error = new Error('joined classroom query failed')
+    const accountDb = {
+      from: vi.fn((table: string) => {
+        if (table === 'classrooms') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                order: vi.fn(() => ({ data: [], error: null })),
+              })),
+            })),
+          }
+        }
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({ data: null, error })),
+          })),
+        }
+      }),
+    }
+    mocks.supabaseAdmin.mockReturnValueOnce(accountDb).mockReturnValueOnce(profileDb())
+
+    await expect(loadAccountState(user as never)).rejects.toThrow(error)
+  })
+
+  it('throws popular classroom query errors', async () => {
+    const error = new Error('popular classroom query failed')
+    mocks.supabaseAdmin.mockReturnValueOnce({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({ data: null, error })),
+        })),
+      })),
+    })
+
+    await expect(loadPopularClassrooms()).rejects.toThrow(error)
   })
 })
