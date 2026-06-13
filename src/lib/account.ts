@@ -39,6 +39,12 @@ export function displayNameForUser(profile: ProfileRow | null, user: Pick<User, 
   return name || user.email || 'Zenmeet user'
 }
 
+export async function getProfile(userId: string) {
+  const { data, error } = await supabaseAdmin().from('profiles').select('*').eq('id', userId).maybeSingle()
+  if (error) throw error
+  return data as ProfileRow | null
+}
+
 export function mapClassroomRow(row: ClassroomRow): ClassroomSummary {
   return {
     id: row.id,
