@@ -82,6 +82,9 @@ async function claimPendingCheckout(
   }
   const { error } = await db.from('pending_checkout_sessions').insert(row)
   if (!error) return { claimed: true, row }
+  if (error.code !== '23505') {
+    throw new Error(`pending checkout insert: ${error.message ?? error.code ?? 'unknown error'}`)
+  }
 
   return { claimed: false, row: await pendingCheckout(db, studentId, classroomId) }
 }
@@ -141,7 +144,13 @@ export async function POST(req: NextRequest) {
     await clearPendingCheckout(db, user.id, classroom.id)
   }
 
-  const pending = await claimPendingCheckout(db, user.id, classroom.id)
+  let pending: Awaited<ReturnType<typeof claimPendingCheckout>>
+  try {
+    pending = await claimPendingCheckout(db, user.id, classroom.id)
+  } catch (error) {
+    console.error(error)
+    return NextResponse.json({ error: 'Checkout unavailable' }, { status: 500 })
+  }
   if (!pending.claimed) {
     const reusable = reusablePending(pending.row) ??
       await waitForReusablePendingCheckout(db, user.id, classroom.id)

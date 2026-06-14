@@ -63,6 +63,7 @@ function checkoutRequest(slug = 'yoga') {
 function makeDb(opts: {
   membership?: Membership
   insertDelayMs?: number
+  insertError?: { code?: string; message?: string }
   pending?: PendingCheckout
 } = {}) {
   const pending = new Map<string, PendingCheckout>()
@@ -103,6 +104,7 @@ function makeDb(opts: {
 
     async insert(payload: PendingCheckout) {
       if (opts.insertDelayMs) await new Promise((resolve) => setTimeout(resolve, opts.insertDelayMs))
+      if (opts.insertError) return { error: opts.insertError }
       const mapKey = key(payload.student_id, payload.classroom_id)
       if (pending.has(mapKey)) return { error: { code: '23505' } }
       pending.set(mapKey, payload)
@@ -247,6 +249,19 @@ describe('checkout route', () => {
     expect(await second.json()).toEqual({ redirect: 'https://checkout.stripe.test/cs_123' })
     expect(mocks.createSessionMock).toHaveBeenCalledTimes(1)
     expect(ctx.inserts).toHaveLength(1)
+  })
+
+  it('does not report database insert failures as an in-progress checkout', async () => {
+    const ctx = makeDb({
+      insertError: { code: '42P01', message: 'relation "public.pending_checkout_sessions" does not exist' },
+    })
+    mocks.supabaseAdminMock.mockReturnValue(ctx.db)
+
+    const res = await POST(checkoutRequest())
+
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'Checkout unavailable' })
+    expect(mocks.createSessionMock).not.toHaveBeenCalled()
   })
 
   it('re-drives a stale unfinished pending checkout lock with its original idempotency key', async () => {
