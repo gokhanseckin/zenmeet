@@ -160,11 +160,6 @@ export default async function ClassroomPage({ params }: { params: Promise<{ slug
       {!isMember && price && (
         <section className="mt-10">
           <JoinCta slug={classroom.slug} label={`Join — ${price}/mo`} />
-          {classroom.trial_days > 0 && (
-            <p className="mt-2 text-sm text-neutral-500">
-              First {classroom.trial_days} days free
-            </p>
-          )}
         </section>
       )}
 

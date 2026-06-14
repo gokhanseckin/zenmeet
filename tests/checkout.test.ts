@@ -180,6 +180,19 @@ describe('checkout route', () => {
     expect(mocks.createSessionMock).not.toHaveBeenCalled()
   })
 
+  it('creates first-time subscriptions without a trial period', async () => {
+    mocks.supabaseAdminMock.mockReturnValue(makeDb().db)
+
+    const res = await POST(checkoutRequest())
+
+    expect(await res.json()).toEqual({ redirect: 'https://checkout.stripe.test/cs_123' })
+    expect(mocks.createSessionMock).toHaveBeenCalledWith(expect.objectContaining({
+      subscription_data: {
+        metadata: { classroom_id: 'cls-1', student_id: 'stu-1' },
+      },
+    }), expect.objectContaining({ stripeAccount: 'acct_T1', idempotencyKey: expect.any(String) }))
+  })
+
   it('lets canceled prior members re-checkout without a new trial', async () => {
     mocks.supabaseAdminMock.mockReturnValue(makeDb({ membership: { status: 'canceled' } }).db)
 
@@ -188,7 +201,6 @@ describe('checkout route', () => {
     expect(await res.json()).toEqual({ redirect: 'https://checkout.stripe.test/cs_123' })
     expect(mocks.createSessionMock).toHaveBeenCalledWith(expect.objectContaining({
       subscription_data: {
-        trial_period_days: undefined,
         metadata: { classroom_id: 'cls-1', student_id: 'stu-1' },
       },
     }), expect.objectContaining({ stripeAccount: 'acct_T1', idempotencyKey: expect.any(String) }))

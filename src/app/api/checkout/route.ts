@@ -4,7 +4,6 @@ import { getUser, ensureStudent } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { stripe, onAccount } from '@/lib/stripe'
 import { env } from '@/lib/env'
-import { shouldGrantTrial } from '@/lib/trial'
 
 type PendingCheckoutSession = {
   student_id: string
@@ -165,8 +164,6 @@ export async function POST(req: NextRequest) {
     mode: 'subscription',
     line_items: [{ price: classroom.stripe_price_id, quantity: 1 }],
     subscription_data: {
-      // trial only on first-ever subscribe — cancel/re-subscribe doesn't restart it
-      trial_period_days: shouldGrantTrial(classroom.trial_days, !!existing) ? classroom.trial_days : undefined,
       metadata: { classroom_id: classroom.id, student_id: user.id },
     },
     customer_email: user.email ?? undefined,

@@ -109,6 +109,6 @@ describe('upsertClassroom — partial update', () => {
     expect(capturedInsertRow).not.toBeNull()
     expect(capturedInsertRow!.price_amount).toBe(null)
     expect(capturedInsertRow!.currency).toBe('usd')
-    expect(capturedInsertRow!.trial_days).toBe(7)
+    expect(capturedInsertRow!.trial_days).toBe(0)
   })
 })

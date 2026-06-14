@@ -15,7 +15,7 @@ const upsertSchema = z.object({
   provider: z.enum(['zoom', 'meet']),
   priceAmount: z.coerce.number().int().positive().optional(), // minor units
   currency: z.string().length(3).default('usd'),
-  trialDays: z.coerce.number().int().min(0).max(90).default(7),
+  trialDays: z.coerce.number().int().min(0).max(90).default(0),
 })
 
 export async function upsertClassroom(input: z.input<typeof upsertSchema>) {
@@ -35,7 +35,7 @@ export async function upsertClassroom(input: z.input<typeof upsertSchema>) {
   }
   // Pricing fields are only persisted when the CALLER actually supplied them.
   // ClassroomStep submits title/slug/description without pricing, so applying
-  // zod defaults (currency 'usd', trial_days 7) or `priceAmount ?? null` into an
+  // zod defaults (currency 'usd', trial_days 0) or `priceAmount ?? null` into an
   // UPDATE would clobber a draft's saved price or violate the
   // `published_requires_pricing` check constraint on a published classroom.
   // New inserts get sensible defaults; existing-row updates only touch what was sent.

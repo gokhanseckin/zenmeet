@@ -39,7 +39,7 @@ export function ClassroomStep({ classroom }: { classroom: any }) {
       description: String(formData.get('description') || ''),
       provider: (formData.get('provider') as 'zoom' | 'meet') ?? 'meet',
       currency: 'usd',
-      trialDays: 7,
+      trialDays: 0,
     })
     if ('error' in r && r.error) redirect(`/onboarding?step=classroom&error=1`)
     await setOnboardingStep('stripe')

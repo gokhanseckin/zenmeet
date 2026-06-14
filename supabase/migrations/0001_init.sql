@@ -22,7 +22,7 @@ create table classrooms (
   provider text not null default 'meet' check (provider in ('zoom','meet')),
   price_amount integer,
   currency text not null default 'usd',
-  trial_days integer not null default 7,
+  trial_days integer not null default 0,
   stripe_product_id text,
   stripe_price_id text,
   status text not null default 'draft' check (status in ('draft','published')),
