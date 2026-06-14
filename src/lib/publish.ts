@@ -1,6 +1,6 @@
 export type PublishCheckInput = {
   teacher: { stripe_account_id: string | null; zoom_tokens_enc: string | null; google_tokens_enc: string | null }
-  classroom: { title: string; slug: string; provider: 'zoom' | 'meet'; price_amount: number | null }
+  classroom: { title: string; slug?: string; provider: 'zoom' | 'meet'; price_amount: number | null }
   scheduleCount: number
 }
 

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { requireUser, ensureTeacher } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
-// Keep in sync with ORDER in src/app/onboarding/page.tsx.
+// Legacy teacher-onboarding step values still accepted by old server actions.
 // (Not exported: 'use server' modules may only export async functions.)
 const STEPS = ['account', 'classroom', 'stripe', 'provider', 'schedule', 'done'] as const
 

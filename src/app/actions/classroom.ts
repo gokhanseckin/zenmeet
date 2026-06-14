@@ -19,7 +19,7 @@ const upsertSchema = z.object({
 })
 
 export async function upsertClassroom(input: z.input<typeof upsertSchema>) {
-  const user = await requireUser('/onboarding')
+  const user = await requireUser('/dashboard')
   await ensureTeacher(user.id)
   const parsed = upsertSchema.safeParse(input)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' }
