@@ -41,8 +41,13 @@ export function displayNameForUser(profile: ProfileRow | null, user: Pick<User, 
 
 export async function getProfile(userId: string) {
   const { data, error } = await supabaseAdmin().from('profiles').select('*').eq('id', userId).maybeSingle()
+  if (isMissingRelationError(error)) return null
   if (error) throw error
   return data as ProfileRow | null
+}
+
+function isMissingRelationError(error: { code?: string; message?: string } | null | undefined) {
+  return error?.code === '42P01' || error?.message?.includes('relation "public.profiles" does not exist')
 }
 
 export function mapClassroomRow(row: ClassroomRow): ClassroomSummary {
@@ -76,9 +81,11 @@ export async function ensureProfile(user: User) {
     id: user.id,
     email: user.email ?? '',
   }, { onConflict: 'id', ignoreDuplicates: true })
+  if (isMissingRelationError(upsertError)) return null
   if (upsertError) throw upsertError
 
   const { data, error } = await db.from('profiles').select('*').eq('id', user.id).single()
+  if (isMissingRelationError(error)) return null
   if (error) throw error
   return data as ProfileRow
 }

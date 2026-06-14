@@ -96,6 +96,43 @@ describe('classroom mapping', () => {
 })
 
 describe('account loaders', () => {
+  it('falls back to the signed-in user when the optional profiles table is missing', async () => {
+    const accountDb = {
+      from: vi.fn((table: string) => {
+        if (table === 'classrooms') {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                order: vi.fn(() => ({ data: [], error: null })),
+              })),
+            })),
+          }
+        }
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({ data: [], error: null })),
+          })),
+        }
+      }),
+    }
+    const profileDb = {
+      from: vi.fn(() => ({
+        upsert: vi.fn(() => ({
+          error: { code: '42P01', message: 'relation "public.profiles" does not exist' },
+        })),
+      })),
+    }
+    mocks.supabaseAdmin.mockReturnValueOnce(accountDb).mockReturnValueOnce(profileDb)
+
+    await expect(loadAccountState(user as never)).resolves.toMatchObject({
+      profile: null,
+      profileName: 'ada@example.com',
+      ownedClassrooms: [],
+      joinedClassrooms: [],
+      joinedClassroomsOutsideOwn: [],
+    })
+  })
+
   it('throws owned classroom query errors', async () => {
     const error = new Error('owned classroom query failed')
     const accountDb = {
