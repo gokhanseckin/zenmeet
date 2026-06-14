@@ -1,0 +1,1 @@
+delete from pending_checkout_sessions;
