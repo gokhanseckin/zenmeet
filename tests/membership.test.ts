@@ -19,7 +19,7 @@ type MembershipRow = {
 
 // Minimal Supabase-query-builder fake: every chained method returns `this`,
 // the terminal awaitables resolve to the canned row / upsert capture.
-function makeDb(existing: MembershipRow | null) {
+function makeDb(existing: MembershipRow | null, opts: { upsertError?: { message: string } } = {}) {
   const upserts: MembershipRow[] = []
   let pending: 'select' | 'upsert' = 'select'
   let upsertPayload: MembershipRow | null = null
@@ -31,10 +31,11 @@ function makeDb(existing: MembershipRow | null) {
     upsert(payload: MembershipRow) { pending = 'upsert'; upsertPayload = payload; return this },
     single() {
       if (pending === 'upsert' && upsertPayload) {
+        if (opts.upsertError) return Promise.resolve({ data: null, error: opts.upsertError })
         upserts.push(upsertPayload)
-        return Promise.resolve({ data: upsertPayload })
+        return Promise.resolve({ data: upsertPayload, error: null })
       }
-      return Promise.resolve({ data: existing })
+      return Promise.resolve({ data: existing, error: null })
     },
   }
   const db: any = { from() { pending = 'select'; return builder } }
@@ -211,5 +212,19 @@ describe('getFreshMembership', () => {
     expect(sFake.retrievedSubs).toEqual(['sub_NEW'])
     expect(upserts).toHaveLength(0) // did not mint
     expect(result).toEqual(existing) // returned the stale existing row, unchanged
+  })
+
+  it('throws when membership upsert fails during checkout reconciliation', async () => {
+    const { db } = makeDb(null, {
+      upsertError: { message: 'column "stripe_subscription_created_at" does not exist' },
+    })
+    const sFake = makeStripe({
+      checkoutSubId: 'sub_NEW',
+      subs: { sub_NEW: makeSub('sub_NEW', 'active') },
+    })
+    const deps: MembershipDeps = { db, stripe: sFake.stripe, onAccount }
+
+    await expect(getFreshMembership({ ...baseArgs, checkoutSessionId: 'cs_123' }, deps))
+      .rejects.toThrow('membership upsert failed: column "stripe_subscription_created_at" does not exist')
   })
 })

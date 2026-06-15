@@ -65,12 +65,13 @@ export async function getFreshMembership(args: {
   // Shared projection with the webhook handler so status/period-end mapping can't drift.
   const { status, currentPeriodEnd, stripeCustomerId, subscriptionCreated } = subscriptionToMembership(sub)
 
-  const { data } = await db.from('memberships').upsert({
+  const { data, error } = await db.from('memberships').upsert({
     student_id: args.studentId, classroom_id: args.classroomId,
     stripe_customer_id: stripeCustomerId,
     stripe_subscription_id: sub.id, status,
     current_period_end: currentPeriodEnd ? currentPeriodEnd.toISOString() : null,
     stripe_subscription_created_at: subscriptionCreated ? subscriptionCreated.toISOString() : null,
   }, { onConflict: 'student_id,classroom_id' }).select().single()
+  if (error) throw new Error(`membership upsert failed: ${error.message}`)
   return data
 }
