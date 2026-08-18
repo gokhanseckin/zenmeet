@@ -3,17 +3,33 @@ import { NextRequest } from 'next/server'
 
 vi.mock('server-only', () => ({}))
 
+type PortalClassroom = {
+  id: string
+  teachers: { stripe_account_id: string | null }
+} | null
+
+type PortalMembership = {
+  stripe_customer_id: string
+} | null
+
 const getUser = vi.fn()
 const portalCreate = vi.fn()
-let classroom: Record<string, any> | null
-let membership: Record<string, any> | null
+let classroom: PortalClassroom
+let membership: PortalMembership
 
 vi.mock('@/lib/auth', () => ({
-  getUser: (...args: any[]) => getUser(...args),
+  getUser: () => getUser(),
 }))
 
-function makeBuilder(table: string) {
-  const builder: any = {
+type PortalBuilder = {
+  select(): PortalBuilder
+  eq(): PortalBuilder
+  single(): Promise<{ data: PortalClassroom }>
+  maybeSingle(): Promise<{ data: PortalMembership }>
+}
+
+function makeBuilder(table: string): PortalBuilder {
+  const builder: PortalBuilder = {
     select() { return builder },
     eq() { return builder },
     single() {

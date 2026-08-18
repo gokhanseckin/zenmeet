@@ -44,9 +44,10 @@ async function materializeScheduleSessions(
     const { data: cls, error } = await db.from('classrooms')
       .select('teachers!inner(timezone)').eq('id', data.classroomId).single()
     if (error || !cls) throw new Error(error?.message ?? 'classroom timezone not found')
+    const classroomTimezoneRow = cls as unknown as { teachers: { timezone: string } }
     rule = {
       kind: 'weekly', weekday: data.weekday, localTime: data.localTime,
-      durationMinutes: data.durationMinutes, timezone: (cls as any).teachers.timezone, until: data.until,
+      durationMinutes: data.durationMinutes, timezone: classroomTimezoneRow.teachers.timezone, until: data.until,
     }
   }
 
@@ -96,26 +97,34 @@ export async function createSchedule(input: z.infer<typeof scheduleSchema>) {
   return { ok: true }
 }
 
+type CancelSessionRow = {
+  id: string
+  classroom_id: string
+  provider_meeting_id: string | null
+  classrooms: { teacher_id: string; provider: string }
+}
+
 export async function cancelSession(sessionId: string) {
   const user = await requireUser('/dashboard')
   const db = supabaseAdmin()
-  const { data: sessionRow } = await db.from('sessions')
+  const { data } = await db.from('sessions')
     .select('id, classroom_id, provider_meeting_id, classrooms!inner(teacher_id, provider)')
     .eq('id', sessionId).single()
-  if (!sessionRow || (sessionRow as any).classrooms.teacher_id !== user.id) return { error: 'Not found' }
+  const sessionRow = data as CancelSessionRow | null
+  if (!sessionRow || sessionRow.classrooms.teacher_id !== user.id) return { error: 'Not found' }
   const { error } = await db.from('sessions').update({ status: 'canceled' }).eq('id', sessionId).eq('status', 'scheduled')
   if (error) return { error: error.message }
   // Best-effort: delete the provider meeting so it doesn't linger
-  if ((sessionRow as any).provider_meeting_id) {
+  if (sessionRow.provider_meeting_id) {
     try {
-      const provider = (sessionRow as any).classrooms.provider as string
-      const teacherId = (sessionRow as any).classrooms.teacher_id as string
+      const provider = sessionRow.classrooms.provider
+      const teacherId = sessionRow.classrooms.teacher_id
       const providerName = provider === 'zoom' ? 'zoom' : 'google'
       const store = teacherTokenStore(teacherId, providerName)
       const refresh = provider === 'zoom' ? refreshZoom : refreshGoogle
       const impl = provider === 'zoom' ? zoomProvider : googleProvider
       const accessToken = await getValidAccessToken(store, refresh)
-      await impl.deleteMeeting({ accessToken, providerMeetingId: (sessionRow as any).provider_meeting_id })
+      await impl.deleteMeeting({ accessToken, providerMeetingId: sessionRow.provider_meeting_id })
     } catch (e) {
       console.error('[cancel] best-effort provider meeting delete failed', sessionId, e)
     }
@@ -125,12 +134,20 @@ export async function cancelSession(sessionId: string) {
 }
 
 /** Stops a weekly schedule: ends future materialization and cancels its upcoming sessions. */
+type StopScheduleRow = {
+  id: string
+  kind: string
+  classroom_id: string
+  classrooms: { teacher_id: string }
+}
+
 export async function stopSchedule(scheduleId: string) {
   const user = await requireUser('/dashboard')
   const db = supabaseAdmin()
-  const { data: schedule } = await db.from('class_schedules')
+  const { data } = await db.from('class_schedules')
     .select('id, kind, classroom_id, classrooms!inner(teacher_id)').eq('id', scheduleId).single()
-  if (!schedule || (schedule as any).classrooms.teacher_id !== user.id) return { error: 'Not found' }
+  const schedule = data as StopScheduleRow | null
+  if (!schedule || schedule.classrooms.teacher_id !== user.id) return { error: 'Not found' }
   // End materialization: until = yesterday (UTC date — materializer compares teacher-local dates, worst case one extra day which we cancel below)
   const yesterday = new Date(Date.now() - 24 * 3600_000).toISOString().slice(0, 10)
   const { error } = await db.from('class_schedules').update({ until: yesterday }).eq('id', scheduleId)
@@ -157,8 +174,9 @@ export async function setSessionLink(sessionId: string, joinUrl: string) {
     .safeParse(joinUrl)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Enter a valid URL' }
   const db = supabaseAdmin()
-  const { data: session } = await db.from('sessions').select('id, classrooms!inner(teacher_id)').eq('id', sessionId).single()
-  if (!session || (session as any).classrooms.teacher_id !== user.id) return { error: 'Not found' }
+  const { data } = await db.from('sessions').select('id, classrooms!inner(teacher_id)').eq('id', sessionId).single()
+  const session = data as { id: string; classrooms: { teacher_id: string } } | null
+  if (!session || session.classrooms.teacher_id !== user.id) return { error: 'Not found' }
   const { error } = await db.from('sessions').update({ join_url: parsed.data }).eq('id', sessionId)
   if (error) return { error: error.message }
   revalidatePath('/dashboard/schedule')

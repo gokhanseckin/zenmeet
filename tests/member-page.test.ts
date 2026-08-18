@@ -2,13 +2,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-const requireUser = vi.fn(async (_next?: string) => ({ id: 'student_1' }))
+const requireUser = vi.fn(async () => ({ id: 'student_1' }))
 const getFreshMembership = vi.fn()
-let classroom: Record<string, any> | null
+
+type ClassroomRow = {
+  id: string
+  slug: string
+  title: string
+  provider: string
+  status: string
+  teacher_id: string
+  teachers: { stripe_account_id: string; timezone: string }
+}
+
+let classroom: ClassroomRow | null
 let sessionQueries: number
 
 vi.mock('@/lib/auth', () => ({
-  requireUser: (next?: string) => requireUser(next),
+  requireUser: () => requireUser(),
 }))
 
 vi.mock('@/lib/membership', () => ({
@@ -21,8 +32,19 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
-function tableBuilder(table: string) {
-  const builder: any = {
+type TableBuilder = {
+  select(): TableBuilder
+  eq(): TableBuilder
+  gt(): TableBuilder
+  order(): TableBuilder
+  limit(): TableBuilder
+  single(): Promise<{ data: unknown }>
+  maybeSingle(): Promise<{ data: unknown }>
+  then(resolve: (value: { data: unknown }) => void): Promise<void>
+}
+
+function tableBuilder(table: string): TableBuilder {
+  const builder: TableBuilder = {
     select() { return builder },
     eq() { return builder },
     gt() { return builder },
@@ -33,7 +55,7 @@ function tableBuilder(table: string) {
       return Promise.resolve({ data: null })
     },
     maybeSingle() { return Promise.resolve({ data: null }) },
-    then(resolve: any) {
+    then(resolve: (value: { data: unknown }) => void) {
       if (table === 'sessions') {
         sessionQueries += 1
         return Promise.resolve({ data: [{

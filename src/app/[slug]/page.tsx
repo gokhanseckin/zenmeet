@@ -14,6 +14,12 @@ export const dynamic = 'force-dynamic'
  * Lightweight, request-deduped fetch of the public-facing fields needed for
  * share metadata. Cached so generateMetadata and the page don't double-query.
  */
+type ClassroomMetaRow = {
+  title: string
+  description: string | null
+  teachers: { display_name: string | null } | null
+}
+
 const getClassroomMeta = cache(async (slug: string) => {
   const { data } = await supabaseAdmin()
     .from('classrooms')
@@ -21,7 +27,7 @@ const getClassroomMeta = cache(async (slug: string) => {
     .eq('slug', slug)
     .eq('status', 'published')
     .maybeSingle()
-  return data
+  return data as ClassroomMetaRow | null
 })
 
 export async function generateMetadata({
@@ -35,7 +41,7 @@ export async function generateMetadata({
     return { title: 'Class not found' }
   }
 
-  const teacherName = (classroom as any).teachers?.display_name?.trim() || null
+  const teacherName = classroom.teachers?.display_name?.trim() || null
   const title = classroom.title
   const description =
     classroom.description?.trim() ||

@@ -157,7 +157,7 @@ describe('checkout route', () => {
     mocks.createSessionMock.mockResolvedValue({
       id: 'cs_123',
       url: 'https://checkout.stripe.test/cs_123',
-      expires_at: 1781568000,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
     })
   })
 
@@ -214,7 +214,7 @@ describe('checkout route', () => {
         classroom_id: 'cls-1',
         stripe_checkout_session_id: 'cs_old',
         url: 'https://checkout.stripe.test/cs_old',
-        expires_at: '2026-06-16T00:00:00.000Z',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
         idempotency_key: 'old-key',
       },
     })
@@ -248,7 +248,7 @@ describe('checkout route', () => {
       return {
         id: 'cs_123',
         url: 'https://checkout.stripe.test/cs_123',
-        expires_at: 1781568000,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
       }
     })
 

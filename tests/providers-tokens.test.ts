@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { getValidAccessToken, TokenRefreshError, InvalidGrantError } from '@/lib/providers/tokens'
-import type { StoredTokens, TokenStore } from '@/lib/providers/types'
+import type { StoredTokens, TokenStore, RefreshFn } from '@/lib/providers/types'
 
 // A CAS-aware in-memory store. `cas` is a monotonically rising stamp standing
 // in for the stored ciphertext; saves/flags with a stale expectedCas no-op.
@@ -41,8 +41,8 @@ const expired: StoredTokens = { access_token: 'old', refresh_token: 'R', expires
 describe('getValidAccessToken', () => {
   it('returns the stored token when not near expiry, without refreshing', async () => {
     const ctx = makeStore(fresh)
-    const refresh = vi.fn()
-    expect(await getValidAccessToken(ctx.store, refresh as any, now)).toBe('A')
+    const refresh = vi.fn<RefreshFn>()
+    expect(await getValidAccessToken(ctx.store, refresh, now)).toBe('A')
     expect(refresh).not.toHaveBeenCalled()
   })
   it('refreshes and saves when expired (or within 60s of expiry)', async () => {
@@ -65,7 +65,7 @@ describe('getValidAccessToken', () => {
   })
   it('throws NotConnected when there are no tokens', async () => {
     const ctx = makeStore(null)
-    await expect(getValidAccessToken(ctx.store, vi.fn() as any, now)).rejects.toThrow(/not connected/i)
+    await expect(getValidAccessToken(ctx.store, vi.fn<RefreshFn>(), now)).rejects.toThrow(/not connected/i)
   })
 
   it('on a lost CAS save race, re-loads and returns the concurrent winner token', async () => {

@@ -14,11 +14,24 @@ let capturedUpdateRow: Record<string, unknown> | null = null
 // Session row owned by teacher_1.
 const sessionRow = { id: SESSION_ID, classrooms: { teacher_id: 'teacher_1' } }
 
+type SessionsChain = {
+  select(): SessionsChain
+  eq(): SessionsChain
+  single(): Promise<{ data: typeof sessionRow | null; error: null }>
+  update(row: Record<string, unknown>): { eq(): Promise<{ error: null }> }
+}
+
+type OtherChain = {
+  select(): OtherChain
+  eq(): OtherChain
+  single(): Promise<{ data: null; error: null }>
+}
+
 function makeDb() {
   return {
     from(table: string) {
       if (table === 'sessions') {
-        const c: any = {
+        const c: SessionsChain = {
           select() { return c },
           eq() { return c },
           single() { return Promise.resolve({ data: sessionRow, error: null }) },
@@ -29,7 +42,7 @@ function makeDb() {
         }
         return c
       }
-      const c: any = { select() { return c }, eq() { return c }, single() { return Promise.resolve({ data: null, error: null }) } }
+      const c: OtherChain = { select() { return c }, eq() { return c }, single() { return Promise.resolve({ data: null, error: null }) } }
       return c
     },
   }

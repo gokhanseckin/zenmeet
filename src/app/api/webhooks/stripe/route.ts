@@ -37,7 +37,8 @@ function supabaseWebhookDb(): WebhookDb {
         .eq('id', classroomId)
         .maybeSingle()
       if (error) throw new Error(error.message)
-      return (data as any)?.teachers?.stripe_account_id ?? null
+      const row = data as { teachers: { stripe_account_id: string | null } | null } | null
+      return row?.teachers?.stripe_account_id ?? null
     },
     async membershipSubscriptionId(classroomId, studentId) {
       const { data, error } = await db.from('memberships')
@@ -46,7 +47,8 @@ function supabaseWebhookDb(): WebhookDb {
         .eq('student_id', studentId)
         .maybeSingle()
       if (error) throw new Error(error.message)
-      return (data as any)?.stripe_subscription_id ?? null
+      const row = data as { stripe_subscription_id: string | null } | null
+      return row?.stripe_subscription_id ?? null
     },
     async currentMembershipAuthority(classroomId, studentId) {
       const { data, error } = await db.from('memberships')
@@ -55,11 +57,16 @@ function supabaseWebhookDb(): WebhookDb {
         .eq('student_id', studentId)
         .maybeSingle()
       if (error) throw new Error(error.message)
-      const created = (data as any)?.stripe_subscription_created_at
+      const row = data as {
+        stripe_subscription_id: string | null
+        stripe_subscription_created_at: string | null
+        status: string | null
+      } | null
+      const created = row?.stripe_subscription_created_at
       return {
-        stripeSubscriptionId: (data as any)?.stripe_subscription_id ?? null,
+        stripeSubscriptionId: row?.stripe_subscription_id ?? null,
         subscriptionCreated: created ? Math.floor(new Date(created).getTime() / 1000) : null,
-        status: (data as any)?.status ?? null,
+        status: row?.status ?? null,
       }
     },
   }

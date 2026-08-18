@@ -42,6 +42,20 @@ export function sessionEnded(
   return false
 }
 
+type JoinSessionRow = {
+  id: string
+  starts_at: string
+  ends_at: string | null
+  status: string
+  join_url: string | null
+  classroom_id: string
+  classrooms: {
+    slug: string
+    teacher_id: string
+    teachers: { stripe_account_id: string | null } | null
+  }
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
 
@@ -57,11 +71,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
   }
 
   const db = supabaseAdmin()
-  const { data: session } = await db
+  const { data } = await db
     .from('sessions')
     .select('id, starts_at, ends_at, status, join_url, classroom_id, classrooms!inner(slug, teacher_id, teachers!inner(stripe_account_id))')
     .eq('id', sessionId)
     .single()
+  const session = data as JoinSessionRow | null
 
   if (!session || session.status === 'canceled') {
     return NextResponse.json({ error: 'not found' }, { status: 404 })
@@ -73,13 +88,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
   // matching how locked/pending cases redirect there.
   if (sessionEnded(session, new Date())) {
     return NextResponse.redirect(
-      new URL(`/my/${(session as any).classrooms.slug}?ended=1`, req.url),
+      new URL(`/my/${session.classrooms.slug}?ended=1`, req.url),
     )
   }
 
-  const isTeacher = (session as any).classrooms.teacher_id === user.id
+  const isTeacher = session.classrooms.teacher_id === user.id
   if (!isTeacher) {
-    const stripeAccountId = (session as any).classrooms.teachers?.stripe_account_id as string | null
+    const stripeAccountId = session.classrooms.teachers?.stripe_account_id ?? null
     let membership: { status: string; current_period_end?: string | null } | null = null
     if (stripeAccountId) {
       membership = await getFreshMembership({
@@ -106,14 +121,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     })
     if (!ok) {
       return NextResponse.redirect(
-        new URL(`/my/${(session as any).classrooms.slug}?locked=1`, req.url),
+        new URL(`/my/${session.classrooms.slug}?locked=1`, req.url),
       )
     }
   }
 
   if (!session.join_url) {
     return NextResponse.redirect(
-      new URL(`/my/${(session as any).classrooms.slug}?pending=1`, req.url),
+      new URL(`/my/${session.classrooms.slug}?pending=1`, req.url),
     )
   }
 
@@ -122,7 +137,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
   // (or by any other path) can't be used as an open redirect.
   if (!isAllowedJoinUrl(session.join_url)) {
     return NextResponse.redirect(
-      new URL(`/my/${(session as any).classrooms.slug}?pending=1`, req.url),
+      new URL(`/my/${session.classrooms.slug}?pending=1`, req.url),
     )
   }
 

@@ -7,6 +7,36 @@ import { getValidAccessToken } from '@/lib/providers/tokens'
 import { zoomProvider, refreshZoom } from '@/lib/providers/zoom'
 import { googleProvider, refreshGoogle } from '@/lib/providers/google'
 
+type ActiveScheduleRow = {
+  id: string
+  kind: 'one_off' | 'weekly'
+  starts_at: string | null
+  weekday: number | null
+  local_time: string | null
+  duration_minutes: number
+  until: string | null
+  classrooms: {
+    id: string
+    title: string
+    status: string
+    teachers: { timezone: string }
+  }
+}
+
+type SessionNeedingLinkRow = {
+  id: string
+  starts_at: string
+  ends_at: string
+  provision_attempts: number
+  classrooms: {
+    id: string
+    title: string
+    provider: 'zoom' | 'meet'
+    teacher_id: string
+    teachers: { id: string; timezone: string }
+  }
+}
+
 export function supabaseCronDb(): CronDb {
   const db = supabaseAdmin()
   return {
@@ -15,7 +45,8 @@ export function supabaseCronDb(): CronDb {
         .select('id, kind, starts_at, weekday, local_time, duration_minutes, until, classrooms!inner(id, title, status, teachers!inner(timezone))')
         .eq('classrooms.status', 'published')
       if (error) throw new Error(error.message)
-      return (data ?? []).map((r: any): ActiveSchedule => ({
+      const rows = (data ?? []) as unknown as ActiveScheduleRow[]
+      return rows.map((r): ActiveSchedule => ({
         scheduleId: r.id,
         classroomId: r.classrooms.id,
         title: r.classrooms.title,
@@ -53,7 +84,8 @@ export function supabaseCronDb(): CronDb {
         .gt('starts_at', new Date(asOf.getTime() - PROVISION_GRACE_MS).toISOString())
         .lte('starts_at', new Date(asOf.getTime() + withinMs).toISOString())
       if (error) throw new Error(error.message)
-      return (data ?? []).map((r: any): ProvisionTarget => ({
+      const rows = (data ?? []) as unknown as SessionNeedingLinkRow[]
+      return rows.map((r): ProvisionTarget => ({
         sessionKey: r.id,
         classroomId: r.classrooms.id,
         teacherId: r.classrooms.teacher_id,

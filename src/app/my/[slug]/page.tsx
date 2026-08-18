@@ -30,12 +30,19 @@ export default async function MemberHome({ params, searchParams }: {
   const user = await requireUser(`/my/${slug}`)
   const db = supabaseAdmin()
 
-  const { data: classroom } = await db.from('classrooms')
+  const { data } = await db.from('classrooms')
     .select('id, slug, status, teacher_id, teachers!inner(stripe_account_id, timezone)')
     .eq('slug', slug).single()
+  const classroom = data as {
+    id: string
+    slug: string
+    status: string
+    teacher_id: string
+    teachers: { stripe_account_id: string | null; timezone: string }
+  } | null
   if (!classroom) notFound()
 
-  const teacher = (classroom as any).teachers
+  const teacher = classroom.teachers
   const stripeAccountId: string | null = teacher.stripe_account_id ?? null
   const isOwner = classroom.teacher_id === user.id
 

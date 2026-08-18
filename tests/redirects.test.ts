@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { safeNext } from '@/lib/redirects'
+import type { NextRequest } from 'next/server'
 
 const O = 'http://localhost:3000'
 
@@ -33,7 +34,7 @@ describe('/auth/confirm redirects', () => {
 
     const res = await GET(new Request(
       'https://evil.example/auth/confirm?token_hash=tok&type=email&next=https://evil.example/pwn',
-    ) as any)
+    ) as unknown as NextRequest)
 
     expect(res.headers.get('location')).toBe('https://app.example/')
   })

@@ -17,11 +17,12 @@ vi.mock('@/lib/auth', () => ({
 
 import ClassesPage from '@/app/classes/page'
 
-function renderText(node: any): string {
+function renderText(node: unknown): string {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(renderText).join(' ')
-  return renderText(node.props?.children)
+  const props = (node as { props?: { children?: unknown } }).props
+  return renderText(props?.children)
 }
 
 describe('/classes', () => {
