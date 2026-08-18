@@ -27,8 +27,14 @@ const existingRow = {
 }
 
 // A chainable stub whose terminal .single() resolves to a preset result.
-function chain(result: unknown) {
-  const c: any = {
+type Chain = {
+  select(): Chain
+  eq(): Chain
+  single(): Promise<unknown>
+}
+
+function chain(result: unknown): Chain {
+  const c: Chain = {
     select() { return c },
     eq() { return c },
     single() { return Promise.resolve(result) },

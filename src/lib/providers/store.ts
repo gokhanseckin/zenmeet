@@ -4,6 +4,11 @@ import { env } from '@/lib/env'
 import { encryptJson, decryptJson } from '@/lib/crypto'
 import type { StoredTokens, TokenStore, SaveOptions } from './types'
 
+type TokenColumnRow = {
+  zoom_tokens_enc?: string | null
+  google_tokens_enc?: string | null
+}
+
 export function teacherTokenStore(teacherId: string, provider: 'zoom' | 'google'): TokenStore {
   const col = provider === 'zoom' ? 'zoom_tokens_enc' : 'google_tokens_enc'
   const flag = provider === 'zoom' ? 'zoom_needs_reconnect' : 'google_needs_reconnect'
@@ -16,7 +21,7 @@ export function teacherTokenStore(teacherId: string, provider: 'zoom' | 'google'
     async load() {
       const { data, error } = await db.from('teachers').select(col).eq('id', teacherId).single()
       if (error) throw new Error(`token store load: ${error.message}`)
-      const enc = (data as any)?.[col] as string | null | undefined
+      const enc = (data as TokenColumnRow | null)?.[col]
       if (!enc) return null
       return { tokens: decryptJson<StoredTokens>(enc, env().TOKEN_ENC_KEY, aad), cas: enc }
     },

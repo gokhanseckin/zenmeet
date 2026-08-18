@@ -15,11 +15,12 @@ vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
 }))
 
-function renderText(node: any): string {
+function renderText(node: unknown): string {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(renderText).join(' ')
-  return renderText(node.props?.children)
+  const props = (node as { props?: { children?: unknown } }).props
+  return renderText(props?.children)
 }
 
 const classroom = {
@@ -34,8 +35,20 @@ const classroom = {
   status: 'published',
 }
 
+type MockQuery = {
+  select(): MockQuery
+  eq(): MockQuery
+  in(): MockQuery
+  gt(): MockQuery
+  order(): MockQuery
+  limit(): MockQuery
+  single(): Promise<{ data: unknown }>
+  maybeSingle(): Promise<{ data: unknown }>
+  then(resolve: (value: { count: number }) => void): Promise<void>
+}
+
 function makeQuery(table: string) {
-  const query: any = {
+  const query: MockQuery = {
     select() { return query },
     eq() { return query },
     in() { return query },

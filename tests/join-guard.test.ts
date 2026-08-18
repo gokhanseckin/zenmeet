@@ -7,8 +7,8 @@ vi.mock('server-only', () => ({}))
 
 const routeMocks = vi.hoisted(() => ({
   user: { id: 'stu-1' } as { id: string } | null,
-  session: null as any,
-  membership: null as any,
+  session: null as SessionRow | null,
+  membership: null as MembershipRow,
   selectCalls: [] as Array<{ table: string; columns: string }>,
   getUser: vi.fn(),
   getFreshMembership: vi.fn(),
@@ -50,6 +50,14 @@ import {
   GET,
 } from '@/app/api/join/[sessionId]/route'
 import { PAST_DUE_GRACE_DAYS } from '@/lib/unlock'
+import type { NextRequest } from 'next/server'
+
+type SessionRow = ReturnType<typeof makeSession>
+type MembershipRow = {
+  status: string
+  current_period_end?: string | null
+  stripe_subscription_id?: string
+} | null
 
 const sessionId = '11111111-1111-4111-8111-111111111111'
 
@@ -70,7 +78,7 @@ function makeSession(stripeAccountId: string | null) {
 }
 
 async function join() {
-  return GET(new Request(`https://zenmeet.test/api/join/${sessionId}`) as any, {
+  return GET(new Request(`https://zenmeet.test/api/join/${sessionId}`) as unknown as NextRequest, {
     params: Promise.resolve({ sessionId }),
   })
 }

@@ -6,20 +6,27 @@ vi.mock('@/app/actions/classroom', () => ({
 
 import { ClassroomSetupChecklist } from '@/app/dashboard/setup-checklist'
 
-function renderText(node: any): string {
+type ElementLike = { type?: unknown; props?: { children?: unknown; [key: string]: unknown } }
+
+function asElement(node: unknown): ElementLike | null {
+  return node && typeof node === 'object' && !Array.isArray(node) ? (node as ElementLike) : null
+}
+
+function renderText(node: unknown): string {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(renderText).join(' ')
-  return renderText(node.props?.children)
+  return renderText(asElement(node)?.props?.children)
 }
 
-function findElements(node: any, predicate: (node: any) => boolean): any[] {
+function findElements(node: unknown, predicate: (node: ElementLike) => boolean): ElementLike[] {
   if (node == null || typeof node === 'boolean' || typeof node === 'string' || typeof node === 'number') {
     return []
   }
 
-  const matches = predicate(node) ? [node] : []
-  const children = node.props?.children
+  const element = asElement(node)
+  const matches = element && predicate(element) ? [element] : []
+  const children = element?.props?.children
   const childMatches = Array.isArray(children)
     ? children.flatMap((child) => findElements(child, predicate))
     : findElements(children, predicate)
@@ -87,8 +94,8 @@ describe('classroom setup checklist source of truth', () => {
       scheduleCount: 0,
     })
 
-    const links = findElements(node, (element) => element.props?.href)
-    const hrefs = links.map((link) => link.props.href)
+    const links = findElements(node, (element) => !!element.props?.href)
+    const hrefs = links.map((link) => link.props?.href)
 
     expect(hrefs).toContain('/dashboard?c=class-selected')
     expect(hrefs).toContain('/dashboard/schedule?c=class-selected')

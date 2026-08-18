@@ -4,7 +4,22 @@ import { saveTeacherAccount, setOnboardingStep } from '@/app/actions/teacher'
 import { upsertClassroom, publishClassroom } from '@/app/actions/classroom'
 import { createSchedule } from '@/app/actions/schedule'
 
-export function AccountStep({ teacher }: { teacher: any }) {
+type OnboardingTeacher = {
+  display_name: string
+  timezone: string
+  zoom_tokens_enc?: string | null
+  google_tokens_enc?: string | null
+}
+
+type OnboardingClassroom = {
+  id: string
+  title: string
+  slug: string
+  description: string
+  provider: 'zoom' | 'meet'
+} | null
+
+export function AccountStep({ teacher }: { teacher: OnboardingTeacher }) {
   return (
     <form action={saveTeacherAccount} className="space-y-4">
       <h1 className="text-2xl font-bold">Create your teacher account</h1>
@@ -29,7 +44,7 @@ export function AccountStep({ teacher }: { teacher: any }) {
   )
 }
 
-export function ClassroomStep({ classroom }: { classroom: any }) {
+export function ClassroomStep({ classroom }: { classroom: OnboardingClassroom }) {
   async function save(formData: FormData) {
     'use server'
     const r = await upsertClassroom({
@@ -127,7 +142,7 @@ export function ProviderStep({
   teacher,
   provider,
 }: {
-  teacher: any
+  teacher: OnboardingTeacher
   provider: 'zoom' | 'meet'
 }) {
   async function next() {
@@ -180,7 +195,7 @@ export function ScheduleStep({
   error,
   need,
 }: {
-  classroom: any
+  classroom: OnboardingClassroom
   scheduleCount: number
   error?: string
   need?: string

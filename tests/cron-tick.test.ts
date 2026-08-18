@@ -4,8 +4,19 @@ import { runTick, MAX_ATTEMPTS, PROVISION_GRACE_MS, type CronDb, type ProvisionT
 
 const now = new Date('2026-06-15T10:30:00Z') // Monday; 7:00am ET session = 11:00Z, 30 min away
 
+type SessionEntry = {
+  scheduleId: string
+  classroomId: string
+  startsAt: Date
+  endsAt: Date
+  joinUrl: string | null
+  meetingId?: string
+  attempts: number
+  status: string
+}
+
 function makeWorld() {
-  const sessions = new Map<string, any>() // key: scheduleId|startsAt
+  const sessions = new Map<string, SessionEntry>() // key: scheduleId|startsAt
   const db: CronDb = {
     async listActiveSchedules() {
       return [{
@@ -31,12 +42,12 @@ function makeWorld() {
         }))
     },
     async saveSessionLink(key, url, meetingId) {
-      const s = sessions.get(key)
+      const s = sessions.get(key)!
       if (s.joinUrl) return false // compare-and-set: a concurrent tick already won
       Object.assign(s, { joinUrl: url, meetingId })
       return true
     },
-    async bumpAttempts(key) { sessions.get(key).attempts++ },
+    async bumpAttempts(key) { sessions.get(key)!.attempts++ },
     async markPastSessionsDone(asOf) {
       for (const s of sessions.values()) if (s.status === 'scheduled' && s.endsAt < asOf) s.status = 'done'
     },
@@ -58,14 +69,14 @@ describe('runTick', () => {
   it('provisions links only for sessions starting within 60 min', async () => {
     await runTick(world.db, { createMeeting: okCreate }, now)
     expect(okCreate).toHaveBeenCalledTimes(1) // only today's 11:00Z session
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.joinUrl).toBe('https://meet.google.com/abc')
   })
   it('bumps attempts and continues when provisioning fails', async () => {
     const fail = vi.fn(async () => { throw new Error('api down') })
     const r = await runTick(world.db, { createMeeting: fail }, now)
     expect(r.provisionErrors).toBe(1)
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.attempts).toBe(1)
     expect(s.joinUrl).toBeNull()
     // next tick retries
@@ -79,7 +90,7 @@ describe('runTick', () => {
     // never been provisioned while members are still in the join window.
     const fail = vi.fn(async () => { throw new Error('api down') })
     await runTick(world.db, { createMeeting: fail }, now) // materialize + failed provision at 10:30Z
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.joinUrl).toBeNull()
     const justAfter = new Date('2026-06-15T11:05:00Z')
     expect(justAfter.getTime() - new Date('2026-06-15T11:00:00Z').getTime()).toBeLessThanOrEqual(PROVISION_GRACE_MS)
@@ -92,7 +103,7 @@ describe('runTick', () => {
     await runTick(world.db, { createMeeting: okCreate }, now)
     const later = new Date('2026-06-15T13:00:00Z')
     await runTick(world.db, { createMeeting: okCreate }, later)
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.status).toBe('done')
   })
   it('isolates a bad schedule: valid schedules still materialize, scheduleErrors counted', async () => {
@@ -125,25 +136,25 @@ describe('runTick', () => {
     expect(okCreate).toHaveBeenCalledTimes(1) // exactly one create in this tick
     expect(r.provisioned).toBe(0)
     expect(r.provisionErrors).toBe(1)
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.attempts).toBe(1) // bumped to cap the chain
     expect(s.joinUrl).toBeNull()
   })
   it('does not count a lost conditional save as provisioned', async () => {
     // simulate a concurrent tick winning the race between createMeeting and the save
     const racingCreate = vi.fn(async (t: ProvisionTarget) => {
-      world.sessions.get(t.sessionKey).joinUrl = 'https://meet.google.com/winner'
+      world.sessions.get(t.sessionKey)!.joinUrl = 'https://meet.google.com/winner'
       return { joinUrl: 'https://meet.google.com/loser', providerMeetingId: 'm-loser' }
     })
     const r = await runTick(world.db, { createMeeting: racingCreate }, now)
     expect(r.provisioned).toBe(0)
     expect(r.provisionErrors).toBe(0)
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     expect(s.joinUrl).toBe('https://meet.google.com/winner') // loser did not overwrite
   })
   it('deletes a loser-created provider meeting after a concurrent save race', async () => {
     const racingCreate = vi.fn(async (t: ProvisionTarget) => {
-      world.sessions.get(t.sessionKey).joinUrl = 'https://meet.google.com/winner'
+      world.sessions.get(t.sessionKey)!.joinUrl = 'https://meet.google.com/winner'
       return { joinUrl: 'https://meet.google.com/loser', providerMeetingId: 'm-loser' }
     })
     const deleteMeeting = vi.fn(async () => {})
@@ -154,7 +165,7 @@ describe('runTick', () => {
   it('skips already-ended sessions before creating provider meetings', async () => {
     const endedNow = new Date('2026-06-15T11:10:00Z')
     await runTick(world.db, { createMeeting: async () => { throw new Error('first tick intentionally not used') } }, now)
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     s.endsAt = new Date('2026-06-15T11:05:00Z')
     s.joinUrl = null
     okCreate.mockClear()
@@ -165,7 +176,7 @@ describe('runTick', () => {
   it('abandons sessions at MAX_ATTEMPTS without calling the provider', async () => {
     const fail = vi.fn(async () => { throw new Error('down') })
     await runTick(world.db, { createMeeting: fail }, now) // materialize
-    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')
+    const s = [...world.sessions.values()].find(s => s.startsAt.toISOString() === '2026-06-15T11:00:00.000Z')!
     s.attempts = MAX_ATTEMPTS
     okCreate.mockClear()
     const r = await runTick(world.db, { createMeeting: okCreate }, now)

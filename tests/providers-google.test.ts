@@ -11,7 +11,7 @@ vi.mock('@/lib/env', () => ({
 }))
 
 function stubFetch(status: number, body: unknown) {
-  const fn = vi.fn(async (_url: string, _init?: RequestInit) => ({
+  const fn = vi.fn(async () => ({
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
